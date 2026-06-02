@@ -1,3 +1,4 @@
+import cli.ConsolePlayground
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import config.AppConfig
 import kotlinx.coroutines.runBlocking
@@ -14,10 +15,6 @@ fun main(args: Array<String>) {
 
     try {
         runBlocking {
-            val prompt = args.joinToString(separator = " ")
-                .takeIf { it.isNotBlank() }
-                ?: "Explain in one sentence what an LLM API is"
-
             val json = Json {
                 ignoreUnknownKeys = true
             }
@@ -37,25 +34,9 @@ fun main(args: Array<String>) {
                 apiKey = AppConfig.apiKey,
             )
 
-            val answer = llmClient.ask(
-                prompt = prompt,
-                config = LlmRequestConfig(
-                    model = "deepseek-chat",
-                    maxTokens = 80,
-                ),
-            )
-
-            println("Prompt:")
-            println(prompt)
-
-            println()
-            println("LLM response:")
-            println(answer.content)
-
-            answer.totalTokens?.let { totalTokens ->
-                println()
-                println("Total tokens used: $totalTokens")
-            }
+            ConsolePlayground(
+                llmClient = llmClient,
+            ).start()
         }
     } finally {
         okHttpClient.dispatcher.executorService.shutdown()

@@ -23,4 +23,9 @@ kotlin {
 
 application {
     mainClass.set("MainKt")
+    applicationName = "llm-playground"
+}
+
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }

@@ -24,7 +24,7 @@ class LlmClient(
             messages = listOf(
                 ChatMessageDto(
                     role = "system",
-                    content = DEFAULT_SYSTEM_PROMPT,
+                    content = requestConfig.systemPrompt,
                 ),
                 ChatMessageDto(
                     role = "user",
@@ -46,9 +46,13 @@ class LlmClient(
             ?.content
             ?: error("Response does not contain assistant message")
 
+        val choice = response.choices.firstOrNull()
+            ?: error("Response does not contain choices")
+
         return LlmAnswer(
             content = answer,
             totalTokens = response.usage?.totalTokens,
+            finishReason = choice.finishReason,
         )
     }
 
@@ -81,16 +85,10 @@ class LlmClient(
                 }
         }
     }
-
-    private companion object {
-
-        const val DEFAULT_SYSTEM_PROMPT =
-            "You are a tired software developer with dry humor. " +
-                    "Be concise, witty, and technically meaningful."
-    }
 }
 
 data class LlmAnswer(
     val content: String,
     val totalTokens: Int?,
+    val finishReason: String?,
 )

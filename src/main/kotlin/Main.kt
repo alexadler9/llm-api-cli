@@ -9,9 +9,15 @@ import llm.api.DeepSeekApi
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
+import java.time.Duration
 
 fun main(args: Array<String>) {
-    val okHttpClient = OkHttpClient()
+    val okHttpClient = OkHttpClient.Builder()
+        .connectTimeout(Duration.ofSeconds(30))
+        .readTimeout(Duration.ofSeconds(120))
+        .writeTimeout(Duration.ofSeconds(60))
+        .callTimeout(Duration.ofSeconds(180))
+        .build()
 
     try {
         runBlocking {

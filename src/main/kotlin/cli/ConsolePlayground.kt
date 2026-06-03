@@ -3,6 +3,8 @@ package cli
 import llm.LlmClient
 import llm.LlmRequestConfig
 import llm.ResponseControlConfig
+import prompting.PromptingStrategiesRunner
+import prompting.PromptingStrategyResult
 
 class ConsolePlayground(
     private val llmClient: LlmClient,
@@ -17,6 +19,7 @@ class ConsolePlayground(
                 "1" -> startChatWithoutRestrictions()
                 "2" -> startChatWithRestrictions()
                 "3" -> compareBothModes()
+                "4" -> comparePromptingStrategies()
                 "0" -> {
                     println("Выход из программы")
                     return
@@ -145,6 +148,61 @@ class ConsolePlayground(
         )
     }
 
+    private suspend fun comparePromptingStrategies() {
+        println()
+        println("Режим: сравнение стратегий промптинга")
+        println("Будет решена одна задача четырьмя способами:")
+        println("1. Прямой ответ без дополнительных инструкций")
+        println("2. Инструкция решать пошагово")
+        println("3. Метапромптинг: сначала создать prompt, потом решить задачу")
+        println("4. Группа экспертов: Android engineer, QA engineer, Critical reviewer")
+        println()
+
+        println("Введите задачу или нажмите Enter, чтобы использовать задачу по умолчанию:")
+        println(DEFAULT_DAY_3_TASK)
+
+        val task = readOptionalLine("> ")
+            .takeIf { it.isNotBlank() }
+            ?: DEFAULT_DAY_3_TASK
+
+        val runner = PromptingStrategiesRunner(
+            llmClient = llmClient,
+        )
+
+        println()
+        println("Отправляю запросы в LLM API...")
+
+        val results = runner.run(task)
+
+        println()
+        println("=== Задача ===")
+        println(task)
+
+        results.forEach { result ->
+            printPromptingStrategyResult(result)
+        }
+    }
+
+    private fun printPromptingStrategyResult(result: PromptingStrategyResult) {
+        println()
+        println("========================================")
+        println(result.title)
+        println("========================================")
+
+        println()
+        println("Промпт:")
+        println(result.prompt)
+
+        println()
+        println("Ответ модели:")
+        println(result.answer)
+
+        result.totalTokens?.let {
+            println()
+            println("Использовано токенов: $it")
+        }
+    }
+
     private fun readUserPrompt(): String? {
         while (true) {
             val prompt = readRequiredLine("Вы: ")
@@ -174,6 +232,7 @@ class ConsolePlayground(
         println("1. Чат без ограничений")
         println("2. Чат с ограничениями")
         println("3. Сравнить оба режима")
+        println("4. Сравнить стратегии промптинга")
         println("0. Выход")
     }
 
@@ -201,6 +260,10 @@ class ConsolePlayground(
 
         const val DEFAULT_COMPLETION_INSTRUCTION =
             "Заверши ответ сразу после третьего пункта. Не добавляй вывод или заключение"
+
+        const val DEFAULT_DAY_3_TASK =
+            "В Android-приложении экран деталей товара иногда показывает устаревшие данные после pull-to-refresh. " +
+                    "Предложи возможные причины проблемы и план диагностики."
     }
 }
 

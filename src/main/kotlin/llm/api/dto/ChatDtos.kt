@@ -28,6 +28,9 @@ data class ChatCompletionResponseDto(
 @Serializable
 data class ChoiceDto(
     val message: ChatMessageDto,
+
+    @SerialName("finish_reason")
+    val finishReason: String? = null,
 )
 
 @Serializable

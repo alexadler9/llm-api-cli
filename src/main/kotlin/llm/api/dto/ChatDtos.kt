@@ -11,6 +11,8 @@ data class ChatCompletionRequestDto(
 
     @SerialName("max_tokens")
     val maxTokens: Int? = null,
+
+    val temperature: Double? = null,
 )
 
 @Serializable

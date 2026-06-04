@@ -5,6 +5,8 @@ import llm.LlmRequestConfig
 import llm.ResponseControlConfig
 import prompting.PromptingStrategiesRunner
 import prompting.PromptingStrategyResult
+import result.TemperatureComparisonResult
+import result.TemperatureComparisonRunner
 
 class ConsolePlayground(
     private val llmClient: LlmClient,
@@ -17,9 +19,10 @@ class ConsolePlayground(
 
             when (readRequiredLine("Выберите пункт: ")) {
                 "1" -> startChatWithoutRestrictions()
-                "2" -> startChatWithRestrictions()
+                "2" -> startChatWithSettings()
                 "3" -> compareBothModes()
                 "4" -> comparePromptingStrategies()
+                "5" -> compareTemperatures()
                 "0" -> {
                     println("Выход из программы")
                     return
@@ -48,11 +51,11 @@ class ConsolePlayground(
         }
     }
 
-    private suspend fun startChatWithRestrictions() {
+    private suspend fun startChatWithSettings() {
         println()
-        println("Режим: чат с ограничениями")
+        println("Режим: чат с настройками")
 
-        val controlledSettings = readControlledSettings()
+        val chatSettings = readChatSettings()
 
         println()
         println("Введите сообщение. Чтобы вернуться в меню, используйте $EXIT_COMMAND")
@@ -63,11 +66,13 @@ class ConsolePlayground(
             val answer = llmClient.ask(
                 prompt = prompt,
                 requestConfig = LlmRequestConfig(
-                    maxTokens = controlledSettings.maxTokens,
+                    maxTokens = chatSettings.maxTokens,
+                    temperature = chatSettings.temperature,
+                    systemPrompt = chatSettings.systemPrompt,
                 ),
                 responseControlConfig = ResponseControlConfig(
-                    formatInstruction = controlledSettings.formatInstruction,
-                    completionInstruction = controlledSettings.completionInstruction,
+                    formatInstruction = chatSettings.formatInstruction,
+                    completionInstruction = chatSettings.completionInstruction,
                 ),
             )
 
@@ -148,6 +153,56 @@ class ConsolePlayground(
         )
     }
 
+    private fun readChatSettings(): ChatSettings {
+        println()
+        println("System prompt")
+        println("Нажмите Enter, чтобы использовать значение по умолчанию:")
+        println(LlmRequestConfig.DEFAULT_SYSTEM_PROMPT)
+
+        val systemPrompt = readOptionalLine("> ")
+            .takeIf { it.isNotBlank() }
+            ?: LlmRequestConfig.DEFAULT_SYSTEM_PROMPT
+
+        println()
+        println("Max tokens")
+        println("Нажмите Enter, чтобы не задавать ограничение:")
+
+        val maxTokens = readOptionalLine("> ")
+            .toIntOrNull()
+
+        println()
+        println("Temperature")
+        println("Нажмите Enter, чтобы использовать значение модели по умолчанию.")
+        println("Рекомендуемый диапазон для задания: 0, 0.7, 1.2")
+        println("Чем выше значение, тем больше креативность и ниже предсказуемость.")
+
+        val temperature = readOptionalLine("> ")
+            .replace(',', '.')
+            .toDoubleOrNull()
+
+        println()
+        println("Инструкция по формату ответа")
+        println("Нажмите Enter, чтобы не задавать:")
+
+        val formatInstruction = readOptionalLine("> ")
+            .takeIf { it.isNotBlank() }
+
+        println()
+        println("Инструкция по завершению ответа")
+        println("Нажмите Enter, чтобы не задавать:")
+
+        val completionInstruction = readOptionalLine("> ")
+            .takeIf { it.isNotBlank() }
+
+        return ChatSettings(
+            systemPrompt = systemPrompt,
+            maxTokens = maxTokens,
+            temperature = temperature,
+            formatInstruction = formatInstruction,
+            completionInstruction = completionInstruction,
+        )
+    }
+
     private suspend fun comparePromptingStrategies() {
         println()
         println("Режим: сравнение стратегий промптинга")
@@ -183,6 +238,37 @@ class ConsolePlayground(
         }
     }
 
+    private suspend fun compareTemperatures() {
+        println()
+        println("Режим: сравнение temperature")
+        println("Один и тот же запрос будет отправлен с temperature = 0, 0.7, 1.2 и 2.0")
+        println()
+
+        println("Введите запрос или нажмите Enter, чтобы использовать запрос по умолчанию:")
+        println(DEFAULT_TEMPERATURE_TASK)
+
+        val prompt = readOptionalLine("> ")
+            .takeIf { it.isNotBlank() }
+            ?: DEFAULT_TEMPERATURE_TASK
+
+        val runner = TemperatureComparisonRunner(
+            llmClient = llmClient,
+        )
+
+        println()
+        println("Отправляю запросы в LLM API...")
+
+        val results = runner.run(prompt)
+
+        println()
+        println("=== Запрос ===")
+        println(prompt)
+
+        results.forEach { result ->
+            printTemperatureComparisonResult(result)
+        }
+    }
+
     private fun printPromptingStrategyResult(result: PromptingStrategyResult) {
         println()
         println("========================================")
@@ -192,6 +278,22 @@ class ConsolePlayground(
         println()
         println("Промпт:")
         println(result.prompt)
+
+        println()
+        println("Ответ модели:")
+        println(result.answer)
+
+        result.totalTokens?.let {
+            println()
+            println("Использовано токенов: $it")
+        }
+    }
+
+    private fun printTemperatureComparisonResult(result: TemperatureComparisonResult) {
+        println()
+        println("========================================")
+        println("Temperature = ${result.temperature}")
+        println("========================================")
 
         println()
         println("Ответ модели:")
@@ -230,9 +332,10 @@ class ConsolePlayground(
     private fun printMainMenu() {
         println("=== LLM API Playground ===")
         println("1. Чат без ограничений")
-        println("2. Чат с ограничениями")
+        println("2. Чат с настройками")
         println("3. Сравнить оба режима")
         println("4. Сравнить стратегии промптинга")
+        println("5. Сравнить temperature")
         println("0. Выход")
     }
 
@@ -264,6 +367,9 @@ class ConsolePlayground(
         const val DEFAULT_DAY_3_TASK =
             "В Android-приложении экран деталей товара иногда показывает устаревшие данные после pull-to-refresh. " +
                     "Предложи возможные причины проблемы и план диагностики."
+
+        const val DEFAULT_TEMPERATURE_TASK =
+            "Придумай 5 способов использовать обычный кирпич в фэнтези-мире"
     }
 }
 
@@ -271,4 +377,12 @@ private data class ControlledSettings(
     val formatInstruction: String,
     val maxTokens: Int,
     val completionInstruction: String,
+)
+
+private data class ChatSettings(
+    val systemPrompt: String,
+    val maxTokens: Int?,
+    val temperature: Double?,
+    val formatInstruction: String?,
+    val completionInstruction: String?,
 )

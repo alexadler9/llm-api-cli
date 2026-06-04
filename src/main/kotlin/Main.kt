@@ -23,6 +23,7 @@ fun main(args: Array<String>) {
         runBlocking {
             val json = Json {
                 ignoreUnknownKeys = true
+                explicitNulls = false
             }
 
             val retrofit = Retrofit.Builder()

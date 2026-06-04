@@ -19,20 +19,32 @@ class LlmClient(
             responseControlConfig = responseControlConfig,
         )
 
-        val request = ChatCompletionRequestDto(
-            model = requestConfig.model,
-            messages = listOf(
-                ChatMessageDto(
-                    role = "system",
-                    content = requestConfig.systemPrompt,
-                ),
+        val messages = buildList {
+            requestConfig.systemPrompt
+                ?.takeIf { it.isNotBlank() }
+                ?.let { systemPrompt ->
+                    add(
+                        ChatMessageDto(
+                            role = "system",
+                            content = systemPrompt,
+                        )
+                    )
+                }
+
+            add(
                 ChatMessageDto(
                     role = "user",
                     content = userContent,
-                ),
-            ),
+                )
+            )
+        }
+
+        val request = ChatCompletionRequestDto(
+            model = requestConfig.model,
+            messages = messages,
             stream = false,
             maxTokens = requestConfig.maxTokens,
+            temperature = requestConfig.temperature,
         )
 
         val response = api.createChatCompletion(

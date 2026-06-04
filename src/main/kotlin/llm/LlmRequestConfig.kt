@@ -3,7 +3,8 @@ package llm
 data class LlmRequestConfig(
     val model: String = "deepseek-chat",
     val maxTokens: Int? = null,
-    val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    val temperature: Double? = null,
+    val systemPrompt: String? = DEFAULT_SYSTEM_PROMPT,
 ) {
 
     companion object {

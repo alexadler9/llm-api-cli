@@ -47,10 +47,18 @@ class LlmClient(
             temperature = requestConfig.temperature,
         )
 
-        val response = api.createChatCompletion(
+        val httpResponse = api.createChatCompletion(
             authorization = "Bearer ${apiKey.trim()}",
             request = request,
         )
+
+        if (!httpResponse.isSuccessful) {
+            val errorBody = httpResponse.errorBody()?.string()
+            error("HTTP ${httpResponse.code()}: ${errorBody.orEmpty()}")
+        }
+
+        val response = httpResponse.body()
+            ?: error("Empty response body")
 
         val answer = response.choices
             .firstOrNull()
@@ -58,13 +66,11 @@ class LlmClient(
             ?.content
             ?: error("Response does not contain assistant message")
 
-        val choice = response.choices.firstOrNull()
-            ?: error("Response does not contain choices")
-
         return LlmAnswer(
             content = answer,
+            promptTokens = response.usage?.promptTokens,
+            completionTokens = response.usage?.completionTokens,
             totalTokens = response.usage?.totalTokens,
-            finishReason = choice.finishReason,
         )
     }
 
@@ -101,6 +107,7 @@ class LlmClient(
 
 data class LlmAnswer(
     val content: String,
+    val promptTokens: Int?,
+    val completionTokens: Int?,
     val totalTokens: Int?,
-    val finishReason: String?,
 )

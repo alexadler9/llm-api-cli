@@ -34,15 +34,31 @@ fun main(args: Array<String>) {
                 )
                 .build()
 
+            val openRouterRetrofit = Retrofit.Builder()
+                .baseUrl(AppConfig.OPEN_ROUTER_BASE_URL)
+                .client(okHttpClient)
+                .addConverterFactory(
+                    json.asConverterFactory("application/json".toMediaType())
+                )
+                .build()
+
             val api = retrofit.create(DeepSeekApi::class.java)
+
+            val openRouterApi = openRouterRetrofit.create(DeepSeekApi::class.java)
 
             val llmClient = LlmClient(
                 api = api,
                 apiKey = AppConfig.apiKey,
             )
 
+            val openRouterClient = LlmClient(
+                api = openRouterApi,
+                apiKey = AppConfig.openRouterApiKey,
+            )
+
             ConsolePlayground(
                 llmClient = llmClient,
+                openRouterClient = openRouterClient,
             ).start()
         }
     } finally {

@@ -3,6 +3,8 @@ package cli
 import llm.LlmClient
 import llm.LlmRequestConfig
 import llm.ResponseControlConfig
+import modelcomparison.ModelComparisonResult
+import modelcomparison.ModelComparisonRunner
 import prompting.PromptingStrategiesRunner
 import prompting.PromptingStrategyResult
 import result.TemperatureComparisonResult
@@ -10,6 +12,7 @@ import result.TemperatureComparisonRunner
 
 class ConsolePlayground(
     private val llmClient: LlmClient,
+    private val openRouterClient: LlmClient,
     private val consoleInput: ConsoleInput = ConsoleInput(),
 ) {
 
@@ -23,6 +26,7 @@ class ConsolePlayground(
                 "3" -> compareBothModes()
                 "4" -> comparePromptingStrategies()
                 "5" -> compareTemperatures()
+                "6" -> compareModels()
                 "0" -> {
                     println("Выход из программы")
                     return
@@ -269,6 +273,40 @@ class ConsolePlayground(
         }
     }
 
+    private suspend fun compareModels() {
+        println()
+        println("Режим: сравнение моделей")
+        println("Один и тот же запрос будет отправлен на слабую, среднюю и сильную модель OpenRouter.")
+        println("Используются free-модели, поэтому расчетная стоимость равна $0.")
+        println()
+
+        println("Введите запрос или нажмите Enter, чтобы использовать запрос по умолчанию:")
+        println(DEFAULT_MODEL_COMPARISON_TASK)
+
+        val prompt = readOptionalLine("> ")
+            .takeIf { it.isNotBlank() }
+            ?: DEFAULT_MODEL_COMPARISON_TASK
+
+        val runner = ModelComparisonRunner(
+            llmClient = openRouterClient,
+        )
+
+        println()
+        println("Отправляю запросы в OpenRouter API...")
+
+        val results = runner.run(prompt)
+
+        println()
+        println("=== Запрос ===")
+        println(prompt)
+
+        results.forEach { result ->
+            printModelComparisonResult(result)
+        }
+
+        printModelComparisonSummary(results)
+    }
+
     private fun printPromptingStrategyResult(result: PromptingStrategyResult) {
         println()
         println("========================================")
@@ -305,6 +343,71 @@ class ConsolePlayground(
         }
     }
 
+    private fun printModelComparisonResult(result: ModelComparisonResult) {
+        println()
+        println("========================================")
+        println("${result.label} model")
+        println("========================================")
+        println("Model ID: ${result.modelId}")
+
+        result.errorMessage?.let { errorMessage ->
+            println()
+            println("Ошибка:")
+            println(errorMessage)
+            return
+        }
+
+        println("Response time: ${result.responseTimeMs} ms")
+
+        println()
+        println("Tokens:")
+        println("- Prompt tokens: ${result.promptTokens ?: "unknown"}")
+        println("- Completion tokens: ${result.completionTokens ?: "unknown"}")
+        println("- Total tokens: ${result.totalTokens ?: "unknown"}")
+
+        println()
+        println("Estimated cost:")
+        println("$${"%.8f".format(result.estimatedCostUsd ?: 0.0)}")
+
+        println()
+        println("Ответ модели:")
+        println(result.answer)
+    }
+
+    private fun printModelComparisonSummary(results: List<ModelComparisonResult>) {
+        println()
+        println("=== Сводная таблица ===")
+        println(
+            "| ${"Модель".padEnd(8)} " +
+                    "| ${"Время".padEnd(10)} " +
+                    "| ${"Prompt".padEnd(8)} " +
+                    "| ${"Answer".padEnd(8)} " +
+                    "| ${"Total".padEnd(8)} " +
+                    "| ${"Cost".padEnd(12)} |"
+        )
+        println("|----------|------------|----------|----------|----------|--------------|")
+
+        results.forEach { result ->
+            val model = result.label.padEnd(8)
+            val time = result.responseTimeMs
+                ?.let { "$it ms" }
+                ?: "error"
+            val promptTokens = result.promptTokens?.toString() ?: "-"
+            val completionTokens = result.completionTokens?.toString() ?: "-"
+            val totalTokens = result.totalTokens?.toString() ?: "-"
+            val cost = "$${"%.8f".format(result.estimatedCostUsd ?: 0.0)}"
+
+            println(
+                "| $model " +
+                        "| ${time.padEnd(10)} " +
+                        "| ${promptTokens.padEnd(8)} " +
+                        "| ${completionTokens.padEnd(8)} " +
+                        "| ${totalTokens.padEnd(8)} " +
+                        "| ${cost.padEnd(12)} |"
+            )
+        }
+    }
+
     private fun readUserPrompt(): String? {
         while (true) {
             val prompt = readRequiredLine("Вы: ")
@@ -336,6 +439,7 @@ class ConsolePlayground(
         println("3. Сравнить оба режима")
         println("4. Сравнить стратегии промптинга")
         println("5. Сравнить temperature")
+        println("6. Сравнить модели")
         println("0. Выход")
     }
 
@@ -370,6 +474,11 @@ class ConsolePlayground(
 
         const val DEFAULT_TEMPERATURE_TASK =
             "Придумай 5 способов использовать обычный кирпич в фэнтези-мире"
+
+        const val DEFAULT_MODEL_COMPARISON_TASK =
+            "У Марины в комнате было 6 свечей. Она задула 2 свечи. " +
+                    "Через час остальные свечи полностью сгорели. Сколько свечей осталось? " +
+                    "Ответь кратко и объясни логику."
     }
 }
 
